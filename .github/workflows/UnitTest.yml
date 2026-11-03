@@ -1,9 +1,9 @@
 name: Unit test
 
 on:
-  create:
-    tags:
   push:
+    tags:
+      - 'v*'
     branches:
       - master
     paths-ignore:
@@ -15,8 +15,6 @@ on:
       - 'LICENSE.md'
       - 'README.md'
       - '.github/workflows/TagBot.yml'
-  schedule:
-    - cron: '20 00 1 * *'
 
 concurrency:
   group: build-${{ github.event.pull_request.number || github.ref }}-${{ github.workflow }}
@@ -30,39 +28,38 @@ jobs:
       # https://github.com/actions/toolkit/issues/399
       fail-fast: false
       matrix:
-        julia-version: ['1.0', 'lts', '1', 'pre']
-        os: [ubuntu-latest, windows-latest, macOS-latest]
-        julia-arch: [x64]
+        julia-version:
+          - 'min'
+          - 'lts'
+          - '1'
+          - 'nightly'
+        os:
+          - ubuntu-latest
+          - macOS-latest
+          - windows-latest
+        julia-arch:
+          - 'default'
         # only test one 32-bit job
         include:
           - os: ubuntu-latest
             julia-version: '1'
             julia-arch: x86
+        exclude:
+          # Until 'min' is Julia v1.0 we can't install julia for aarch64-darwin.
+          - os: macos-latest
+            julia-version: 'min'
 
     steps:
-      - uses: actions/checkout@v4
-      - name: "Set up Julia"
-        uses: julia-actions/setup-julia@v2.2
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.julia-version }}
           arch: ${{ matrix.julia-arch }}
-
-      - name: Cache artifacts
-        uses: actions/cache@v4
-        env:
-          cache-name: cache-artifacts
-        with:
-          path: ~/.julia/artifacts
-          key: ${{ runner.os }}-test-${{ env.cache-name }}-${{ hashFiles('**/Project.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-test-${{ env.cache-name }}-
-            ${{ runner.os }}-test-
-            ${{ runner.os }}-
+      - uses: julia-actions/cache@v3
       - name: "Unit Test"
         uses: julia-actions/julia-runtest@v1
-
       - uses: julia-actions/julia-processcoverage@v1
-      - uses: codecov/codecov-action@v5
+      - uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: lcov.info
